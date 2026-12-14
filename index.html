@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b0f19">
+  <title>Chronos - Calendário & Rotina</title>
+  <link rel="manifest" href="./manifest.json">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-[#0b0f19] text-slate-100 min-h-screen flex flex-col">
+
+  <!-- TOPO -->
+  <header class="border-b border-slate-800/80 bg-[#0b0f19]/90 backdrop-blur-md sticky top-0 z-30 px-4 sm:px-8 py-4">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-white shadow-lg shadow-blue-600/30">
+          📅
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-white leading-tight">Chronos</h1>
+          <p class="text-[11px] text-slate-400">Clique em uma data para abrir os horários</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openSleepModal()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 flex items-center gap-1.5 transition" title="Configurar Sono">
+          <span>🌙</span>
+          <span id="sleepBadge" class="hidden sm:inline">07:00 - 23:00</span>
+        </button>
+        <button id="notifBtn" onclick="requestNotif()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 flex items-center gap-1.5 transition" title="Ativar Notificações">
+          <span>🔔</span>
+          <span id="notifStatusText" class="hidden sm:inline">Alertas</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ÁREA PRINCIPAL -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+
+    <!-- CALENDÁRIO EM QUADRADINHOS -->
+    <section class="lg:col-span-7 bg-[#111827] border border-slate-800/90 rounded-3xl p-5 sm:p-7 shadow-2xl">
+      <!-- Controles Mês/Ano -->
+      <div class="flex items-center justify-between mb-6 gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="monthTitle" class="text-xl sm:text-2xl font-bold text-white capitalize"></h2>
+          <select id="yearSelector" onchange="changeYearSelect(this.value)" class="bg-[#0b0f19] border border-slate-800 rounded-xl px-2.5 py-1 text-sm font-semibold text-blue-400 focus:outline-none focus:border-blue-500 cursor-pointer">
+            <!-- Anos preenchidos pelo JS -->
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1 bg-[#0b0f19] p-1 rounded-xl border border-slate-800">
+          <button onclick="changeMonth(-1)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-300 flex items-center justify-center">‹</button>
+          <button onclick="goToday()" class="px-3 py-1 rounded-lg hover:bg-slate-800 text-xs font-semibold text-blue-400">Hoje</button>
+          <button onclick="changeMonth(1)" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-300 flex items-center justify-center">›</button>
+        </div>
+      </div>
+
+      <!-- Cabeçalho Dias da Semana -->
+      <div class="grid grid-cols-7 gap-2 mb-2 text-center">
+        <span class="text-xs font-semibold text-rose-400/80 py-1">Dom</span>
+        <span class="text-xs font-semibold text-slate-400 py-1">Seg</span>
+        <span class="text-xs font-semibold text-slate-400 py-1">Ter</span>
+        <span class="text-xs font-semibold text-slate-400 py-1">Qua</span>
+        <span class="text-xs font-semibold text-slate-400 py-1">Qui</span>
+        <span class="text-xs font-semibold text-slate-400 py-1">Sex</span>
+        <span class="text-xs font-semibold text-slate-400 py-1">Sáb</span>
+      </div>
+
+      <!-- Grade dos Quadradinhos -->
+      <div id="calendarDaysGrid" class="grid grid-cols-7 gap-2 sm:gap-2.5"></div>
+
+      <!-- Legenda discreta -->
+      <div class="flex items-center justify-center gap-4 mt-5 text-[11px] text-slate-500">
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-blue-400"></span> Horário</span>
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Data Especial / Importante</span>
+      </div>
+    </section>
+
+    <!-- LATERAL: TAREFAS PRINCIPAIS E DATAS ANUAIS DO MÊS EXIBIDO -->
+    <aside class="lg:col-span-5 bg-[#111827] border border-slate-800/90 rounded-3xl p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold text-white">Destaques de <span id="sidebarMonthName" class="capitalize text-blue-400"></span></h3>
+          <p class="text-xs text-slate-400">Datas importantes e metas deste mês</p>
+        </div>
+        <button onclick="toggleMainForm()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition">
+          + Adicionar
+        </button>
+      </div>
+
+      <!-- Formulário Nova Tarefa Principal / Data Anual -->
+      <form id="mainTaskForm" onsubmit="saveMainTask(event)" class="hidden mb-4 p-4 rounded-2xl bg-[#0b0f19] border border-slate-800 space-y-3">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Título (Ex: Meu Aniversário, Aniversário de Namoro)</label>
+          <input type="text" id="mainTitle" required placeholder="Digite o nome da data ou tarefa..."
+            class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Data</label>
+            <input type="date" id="mainDate" required
+              class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Nível de Importância</label>
+            <select id="mainImportance" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+              <option value="none">Normal (Sem aviso prévio)</option>
+              <option value="important">⭐ Importante (1 dia antes)</option>
+              <option value="very_important">🔥 Muito Importante (2 e 1 dia antes)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2 cursor-pointer pt-1">
+          <input type="checkbox" id="mainYearly" class="w-4 h-4 rounded accent-amber-500">
+          <span class="text-xs text-slate-200 font-medium">Repetir todo ano nesta data (Anual)</span>
+        </label>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="toggleMainForm()" class="flex-1 py-2 rounded-xl bg-slate-800 text-xs text-slate-300">Cancelar</button>
+          <button type="submit" class="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">Salvar</button>
+        </div>
+      </form>
+
+      <!-- Lista filtrada apenas para o mês exibido -->
+      <div id="mainTasksContainer" class="space-y-2.5 max-h-[430px] overflow-y-auto pr-1"></div>
+    </aside>
+
+  </main>
+
+  <!-- PAINEL DE HORÁRIOS DO DIA (ABRE AO CLICAR EM UMA DATA) -->
+  <div id="dayModal" class="fixed inset-0 z-40 hidden bg-black/80 backdrop-blur-sm flex justify-end">
+    <div class="bg-[#111827] border-l border-slate-800 w-full max-w-lg h-full flex flex-col shadow-2xl">
+      
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-400">Grade de Horários</span>
+          <h2 id="selectedDayTitle" class="text-lg font-bold text-white capitalize"></h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openSlotModal(null, '08:00')" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">
+            + Horário
+          </button>
+          <button onclick="closeDayModal()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Banner caso existam datas comemorativas/importantes nesse dia -->
+      <div id="daySpecialBanner" class="hidden px-5 py-2.5 bg-amber-500/10 border-b border-amber-500/20 space-y-1"></div>
+
+      <div class="px-5 py-2 bg-[#0b0f19] border-b border-slate-800 flex justify-between text-xs text-slate-400">
+        <span>☀️ Acorda: <strong id="dayWake" class="text-slate-200">07:00</strong></span>
+        <span>💤 Dorme: <strong id="daySleep" class="text-slate-200">23:00</strong></span>
+      </div>
+
+      <div id="timelineScroll" class="flex-1 overflow-y-auto p-4">
+        <div id="timelineBox" class="relative border border-slate-800 rounded-2xl bg-[#0b0f19] overflow-hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR / EDITAR HORÁRIO -->
+  <div id="slotModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-[#111827] border border-slate-800 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <h2 id="slotModalTitle" class="text-lg font-bold text-white">Novo Horário</h2>
+        <button onclick="closeSlotModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <form onsubmit="saveSlot(event)" class="space-y-4">
+        <input type="hidden" id="slotId">
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Nome da Atividade</label>
+          <input type="text" id="slotTitle" required placeholder="Ex: Trabalho, Escola, Academia..."
+            class="w-full bg-[#0b0f19] border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Início</label>
+            <input type="time" id="slotStart" required class="w-full bg-[#0b0f19] border border-slate-800 rounded-xl px-3 py-2 text-sm text-white">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Término</label>
+            <input type="time" id="slotEnd" required class="w-full bg-[#0b0f19] border border-slate-800 rounded-xl px-3 py-2 text-sm text-white">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Cor</label>
+          <div class="flex gap-2.5" id="colorGroup">
+            <button type="button" data-c="blue" onclick="pickColor('blue')" class="w-7 h-7 rounded-full bg-blue-500 ring-2 ring-white"></button>
+            <button type="button" data-c="emerald" onclick="pickColor('emerald')" class="w-7 h-7 rounded-full bg-emerald-500 opacity-60"></button>
+            <button type="button" data-c="amber" onclick="pickColor('amber')" class="w-7 h-7 rounded-full bg-amber-500 opacity-60"></button>
+            <button type="button" data-c="rose" onclick="pickColor('rose')" class="w-7 h-7 rounded-full bg-rose-500 opacity-60"></button>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="slotRecurring" onchange="toggleDaysPicker()" class="w-4 h-4 rounded accent-blue-600">
+            <span class="text-sm text-slate-200">Repetir toda semana (Rotina fixa)</span>
+          </label>
+
+          <div id="daysPickerBox" class="hidden pt-3">
+            <div class="flex justify-between gap-1">
+              <button type="button" data-d="0" onclick="toggleWeekBtn(this)" class="wk-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-[#0b0f19] border border-slate-800 text-slate-400">Dom</button>
+              <button type="button" data-d="1" onclick="toggleWeekBtn(this)" class="wk-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-[#0b0f19] border border-slate-800 text-slate-400">Seg</button>
+              <button type="button" data-d="2" onclick="toggleWeekBtn(this)" class="wk-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-[#0b0f19] border border-slate-800 text-slate-400">Ter</button>
+              <button type="button" data-d="3" onclick="toggleWeekBtn(this)" class="wk-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-[#0b0f19] border border-slate-800 text-slate-400">Qua</button>
+              <button type="button" data-d="4" onclick="toggleWeekBtn(this)" class="wk-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-[#0b0f19] border border-slate-800 text-slate-400">Qui</button>
+              <button type="button" data-d="5" onclick="toggleWeekBtn(this)" class="wk-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-[#0b0f19] border border-slate-800 text-slate-400">Sex</button>
+              <button type="button" data-d="6" onclick="toggleWeekBtn(this)" class="wk-btn flex-1 py-2 rounded-lg text-xs font-semibold bg-[#0b0f19] border border-slate-800 text-slate-400">Sáb</button>
+            </div>
+            <button type="button" onclick="selectMonFri()" class="mt-2 text-xs text-blue-400 hover:underline">Atalho: Segunda a Sexta</button>
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-3">
+          <button type="button" id="btnDeleteSlot" onclick="deleteSlot()" class="hidden px-4 py-2.5 rounded-xl bg-rose-500/10 text-rose-400 text-sm font-semibold">
+            Excluir
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold">
+            Salvar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SONO -->
+  <div id="sleepModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#111827] border border-slate-800 w-full max-w-sm rounded-3xl p-6 shadow-2xl">
+      <h2 class="text-lg font-bold text-white mb-1">Horário de Sono</h2>
+      <p class="text-xs text-slate-400 mb-4">Define os horários bloqueados para descanso.</p>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">☀️ Acordar</label>
+          <input type="time" id="wakeTimeInput" class="w-full bg-[#0b0f19] border border-slate-800 rounded-xl px-3 py-2 text-sm text-white">
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">💤 Dormir</label>
+          <input type="time" id="sleepTimeInput" class="w-full bg-[#0b0f19] border border-slate-800 rounded-xl px-3 py-2 text-sm text-white">
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeSleepModal()" class="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancelar</button>
+          <button onclick="saveSleep()" class="flex-1 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+        navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister()));
+      } else {
+        window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+      }
+    }
+
+    let viewDate = new Date();
+    let clickedDate = new Date();
+    let currentColor = 'blue';
+    const HOUR_PX = 54;
+
+    let sleepCfg = JSON.parse(localStorage.getItem('chronos_sleep_v2')) || { wake: '07:00', sleep: '23:00' };
+    let slots = JSON.parse(localStorage.getItem('chronos_slots_v2')) || [
+      { id: '1', title: 'Escola / Trabalho', start: '08:00', end: '12:00', color: 'blue', recurring: true, days: [1, 2, 3, 4, 5], date: null, doneDates: [] }
+    ];
+
+    let mainTasks = JSON.parse(localStorage.getItem('chronos_main_v3')) || [
+      { id: 'm1', title: 'Meu Aniversário 🎂', date: '2026-02-25', yearly: true, importance: 'very_important', done: false }
+    ];
+
+    let sentNotifs = JSON.parse(localStorage.getItem('chronos_sent_notifs')) || {};
+
+    const colors = {
+      blue: 'bg-blue-600 border-blue-400 text-white',
+      emerald: 'bg-emerald-600 border-emerald-400 text-white',
+      amber: 'bg-amber-600 border-amber-400 text-white',
+      rose: 'bg-rose-600 border-rose-400 text-white'
+    };
+
+    function toISO(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function toMonthDay(d) {
+      return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function toMin(t) {
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function getSlotsFor(dateObj) {
+      const iso = toISO(dateObj);
+      const dow = dateObj.getDay();
+      return slots.filter(s => s.recurring ? s.days.includes(dow) : s.date === iso);
+    }
+
+    function getSpecialEventsFor(dateObj) {
+      const iso = toISO(dateObj);
+      const md = toMonthDay(dateObj);
+      return mainTasks.filter(t => {
+        if (!t.date) return false;
+        if (t.yearly) return t.date.slice(5) === md;
+        return t.date === iso;
+      });
+    }
+
+    function populateYearSelector() {
+      const sel = document.getElementById('yearSelector');
+      const currentY = new Date().getFullYear();
+      const selectedY = viewDate.getFullYear();
+      sel.innerHTML = '';
+      for (let y = currentY - 5; y <= currentY + 20; y++) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        if (y === selectedY) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    // 1. RENDERIZA OS QUADRADINHOS DO CALENDÁRIO
+    function renderCalendar() {
+      document.getElementById('sleepBadge').textContent = `${sleepCfg.wake} - ${sleepCfg.sleep}`;
+      populateYearSelector();
+
+      const y = viewDate.getFullYear();
+      const m = viewDate.getMonth();
+      const monthName = new Date(y, m, 1).toLocaleDateString('pt-BR', { month: 'long' });
+
+      document.getElementById('monthTitle').textContent = monthName;
+      document.getElementById('sidebarMonthName').textContent = monthName;
+
+      const firstDow = new Date(y, m, 1).getDay();
+      const totalDays = new Date(y, m + 1, 0).getDate();
+      const todayISO = toISO(new Date());
+
+      const grid = document.getElementById('calendarDaysGrid');
+      grid.innerHTML = '';
+
+      for (let i = 0; i < firstDow; i++) {
+        const blank = document.createElement('div');
+        blank.className = 'aspect-square rounded-2xl bg-[#0b0f19]/40';
+        grid.appendChild(blank);
+      }
+
+      for (let day = 1; day <= totalDays; day++) {
+        const dObj = new Date(y, m, day);
+        const iso = toISO(dObj);
+        const isToday = iso === todayISO;
+        const slotCount = getSlotsFor(dObj).length;
+        const specialEvents = getSpecialEventsFor(dObj);
+        const hasSpecial = specialEvents.length > 0;
+
+        const sq = document.createElement('button');
+        sq.onclick = () => openDayModal(dObj);
+        sq.className = `aspect-square rounded-2xl flex flex-col items-center justify-center transition border ${
+          isToday
+            ? 'bg-blue-600 border-blue-400 text-white font-bold shadow-lg shadow-blue-600/30'
+            : hasSpecial
+              ? 'bg-amber-500/10 border-amber-500/50 text-amber-200 hover:border-amber-400'
+              : 'bg-[#0b0f19] border-slate-800 text-slate-200 hover:border-blue-500 hover:bg-slate-800/80'
+        }`;
+
+        let dotsHTML = '<div class="flex items-center gap-1 mt-1 h-1.5">';
+        if (slotCount > 0) {
+          dotsHTML += `<span class="w-1.5 h-1.5 rounded-full ${isToday ? 'bg-white' : 'bg-blue-400'}"></span>`;
+        }
+        if (hasSpecial) {
+          dotsHTML += `<span class="w-1.5 h-1.5 rounded-full ${isToday ? 'bg-amber-200' : 'bg-amber-400'}"></span>`;
+        }
+        dotsHTML += '</div>';
+
+        sq.innerHTML = `<span class="text-sm sm:text-base">${day}</span>${dotsHTML}`;
+        grid.appendChild(sq);
+      }
+
+      renderMainTasks();
+    }
+
+    function changeMonth(delta) {
+      viewDate.setMonth(viewDate.getMonth() + delta);
+      renderCalendar();
+    }
+
+    function changeYearSelect(yearStr) {
+      viewDate.setFullYear(Number(yearStr));
+      renderCalendar();
+    }
+
+    function goToday() {
+      viewDate = new Date();
+      renderCalendar();
+    }
+
+    // 2. DATAS ESPECIAIS & TAREFAS PRINCIPAIS (SOMENTE DO MÊS ATUALMENTE EXIBIDO)
+    function toggleMainForm() {
+      const f = document.getElementById('mainTaskForm');
+      f.classList.toggle('hidden');
+      if (!f.classList.contains('hidden')) {
+        // Preenche por padrão com o mês/ano que o usuário está olhando
+        const defaultDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), new Date().getDate());
+        document.getElementById('mainDate').value = toISO(defaultDate);
+        document.getElementById('mainTitle').focus();
+      }
+    }
+
+    function saveMainTask(e) {
+      e.preventDefault();
+      const title = document.getElementById('mainTitle').value.trim();
+      const date = document.getElementById('mainDate').value;
+      const importance = document.getElementById('mainImportance').value;
+      const yearly = document.getElementById('mainYearly').checked;
+      if (!title || !date) return;
+
+      mainTasks.push({
+        id: Date.now().toString(),
+        title,
+        date,
+        yearly,
+        importance,
+        done: false
+      });
+
+      localStorage.setItem('chronos_main_v3', JSON.stringify(mainTasks));
+      document.getElementById('mainTitle').value = '';
+      document.getElementById('mainYearly').checked = false;
+      document.getElementById('mainImportance').value = 'none';
+      document.getElementById('mainTaskForm').classList.add('hidden');
+      renderCalendar();
+      checkAnticipatedNotifications();
+    }
+
+    function toggleMainDone(id) {
+      const t = mainTasks.find(x => x.id === id);
+      if (t) t.done = !t.done;
+      localStorage.setItem('chronos_main_v3', JSON.stringify(mainTasks));
+      renderMainTasks();
+    }
+
+    function removeMainTask(id) {
+      mainTasks = mainTasks.filter(x => x.id !== id);
+      localStorage.setItem('chronos_main_v3', JSON.stringify(mainTasks));
+      renderCalendar();
+    }
+
+    function renderMainTasks() {
+      const box = document.getElementById('mainTasksContainer');
+      box.innerHTML = '';
+
+      const activeYear = viewDate.getFullYear();
+      const activeMonth = String(viewDate.getMonth() + 1).padStart(2, '0');
+
+      // Filtra apenas eventos/tarefas que pertencem ao mês exibido no calendário
+      const monthItems = mainTasks.filter(t => {
+        if (!t.date) return false;
+        const [y, m] = t.date.split('-');
+        if (t.yearly) {
+          return m === activeMonth; // Se for anual, aparece apenas no mês correspondente
+        }
+        return Number(y) === activeYear && m === activeMonth; // Se for única, apenas no mês e ano exatos
+      });
+
+      if (monthItems.length === 0) {
+        box.innerHTML = `<p class="text-xs text-slate-500 text-center py-8 border border-dashed border-slate-800 rounded-2xl">Nenhuma data especial ou tarefa para este mês.</p>`;
+        return;
+      }
+
+      const importanceLabels = {
+        none: '',
+        important: `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">⭐ Importante</span>`,
+        very_important: `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">🔥 Muito Importante</span>`
+      };
+
+      const sorted = [...monthItems].sort((a, b) => {
+        if (!a.yearly && !b.yearly && a.done !== b.done) return a.done - b.done;
+        return (a.date?.slice(8) || '').localeCompare(b.date?.slice(8) || '');
+      });
+
+      sorted.forEach(t => {
+        const parts = t.date.split('-');
+        const dateFormatted = t.yearly
+          ? `${parts[2]}/${parts[1]} (Todo ano)`
+          : `${parts[2]}/${parts[1]}/${parts[0]}`;
+
+        const isCompleted = !t.yearly && t.done;
+
+        const row = document.createElement('div');
+        row.className = `p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-800 space-y-2 ${isCompleted ? 'opacity-50' : ''}`;
+        row.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${t.yearly
+                ? `<span class="w-5 h-5 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center text-xs shrink-0">🎂</span>`
+                : `<button onclick="toggleMainDone('${t.id}')" class="w-5 h-5 rounded-lg border flex items-center justify-center text-xs shrink-0 ${t.done ? 'bg-blue-600 border-blue-500 text-white' : 'border-slate-600'}">${t.done ? '✓' : ''}</button>`
+              }
+              <span class="text-sm font-medium text-slate-100 truncate ${isCompleted ? 'line-through text-slate-400' : ''}">${t.title}</span>
+            </div>
+            <button onclick="removeMainTask('${t.id}')" class="text-slate-600 hover:text-rose-400 text-xs shrink-0">✕</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pl-7">
+            <span class="text-[11px] font-mono text-slate-400">${dateFormatted}</span>
+            ${importanceLabels[t.importance || 'none']}
+          </div>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    // 3. HORÁRIOS DO DIA (ABRE AO CLICAR NO QUADRADO)
+    function openDayModal(dObj) {
+      clickedDate = new Date(dObj);
+      document.getElementById('dayModal').classList.remove('hidden');
+      renderTimeline();
+      setTimeout(() => {
+        document.getElementById('timelineScroll').scrollTop = Math.max(0, (toMin(sleepCfg.wake) / 60) * HOUR_PX - 20);
+      }, 40);
+    }
+
+    function closeDayModal() {
+      document.getElementById('dayModal').classList.add('hidden');
+      renderCalendar();
+    }
+
+    function renderTimeline() {
+      document.getElementById('selectedDayTitle').textContent = clickedDate.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      document.getElementById('dayWake').textContent = sleepCfg.wake;
+      document.getElementById('daySleep').textContent = sleepCfg.sleep;
+
+      const specials = getSpecialEventsFor(clickedDate);
+      const banner = document.getElementById('daySpecialBanner');
+      if (specials.length > 0) {
+        banner.classList.remove('hidden');
+        banner.innerHTML = specials.map(s => `
+          <div class="flex items-center justify-between text-xs text-amber-200">
+            <span class="font-semibold">✨ ${s.title} ${s.yearly ? '(Anual)' : ''}</span>
+            <span class="text-[10px] uppercase tracking-wider text-amber-400">
+              ${s.importance === 'very_important' ? '🔥 Muito Importante' : s.importance === 'important' ? '⭐ Importante' : ''}
+            </span>
+          </div>
+        `).join('');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      const box = document.getElementById('timelineBox');
+      box.innerHTML = '';
+      box.style.height = `${24 * HOUR_PX}px`;
+
+      const scale = HOUR_PX / 60;
+      const wakePx = toMin(sleepCfg.wake) * scale;
+      const sleepPx = toMin(sleepCfg.sleep) * scale;
+
+      for (let h = 0; h < 24; h++) {
+        const hh = String(h).padStart(2, '0') + ':00';
+        const line = document.createElement('div');
+        line.className = 'absolute w-full border-b border-slate-800/70 flex items-start cursor-pointer hover:bg-slate-800/30';
+        line.style.top = `${h * HOUR_PX}px`;
+        line.style.height = `${HOUR_PX}px`;
+        line.onclick = () => openSlotModal(null, hh);
+        line.innerHTML = `<span class="w-14 text-[11px] font-mono text-slate-500 px-2 pt-1">${hh}</span><div class="flex-1 h-full border-l border-slate-800/70"></div>`;
+        box.appendChild(line);
+      }
+
+      if (wakePx > 0) {
+        const s1 = document.createElement('div');
+        s1.className = 'absolute left-14 right-0 bg-slate-950/85 pointer-events-none border-b border-dashed border-slate-800 flex items-end p-1.5';
+        s1.style.top = '0px';
+        s1.style.height = `${wakePx}px`;
+        s1.innerHTML = `<span class="text-[10px] text-slate-500">💤 Descanso</span>`;
+        box.appendChild(s1);
+      }
+
+      if (sleepPx < 24 * HOUR_PX) {
+        const s2 = document.createElement('div');
+        s2.className = 'absolute left-14 right-0 bg-slate-950/85 pointer-events-none border-t border-dashed border-slate-800 p-1.5';
+        s2.style.top = `${sleepPx}px`;
+        s2.style.height = `${24 * HOUR_PX - sleepPx}px`;
+        s2.innerHTML = `<span class="text-[10px] text-slate-500">💤 Dormir</span>`;
+        box.appendChild(s2);
+      }
+
+      const iso = toISO(clickedDate);
+      getSlotsFor(clickedDate).forEach(s => {
+        const top = toMin(s.start) * scale;
+        const height = Math.max(26, toMin(s.end) * scale - top);
+        const done = s.doneDates.includes(iso);
+
+        const card = document.createElement('div');
+        card.className = `absolute left-16 right-2 rounded-xl border-l-4 px-3 py-1.5 cursor-pointer flex justify-between items-start ${colors[s.color] || colors.blue} ${done ? 'opacity-45 grayscale' : ''}`;
+        card.style.top = `${top}px`;
+        card.style.height = `${height}px`;
+        card.onclick = (e) => { e.stopPropagation(); openSlotModal(s); };
+
+        card.innerHTML = `
+          <div class="min-w-0 pr-2">
+            <p class="text-xs font-semibold truncate ${done ? 'line-through' : ''}">${s.title} ${s.recurring ? '↻' : ''}</p>
+            <p class="text-[10px] opacity-90 font-mono">${s.start} - ${s.end}</p>
+          </div>
+          <button onclick="toggleSlotDone(event, '${s.id}')" class="w-5 h-5 rounded border border-white/60 flex items-center justify-center text-xs bg-black/20 shrink-0">
+            ${done ? '✓' : ''}
+          </button>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    // 4. MODAL HORÁRIO
+    function openSlotModal(slot = null, start = '08:00') {
+      document.getElementById('slotModal').classList.remove('hidden');
+      document.querySelectorAll('.wk-btn').forEach(b => {
+        b.classList.remove('bg-blue-600', 'text-white', 'border-blue-500');
+        b.classList.add('bg-[#0b0f19]', 'text-slate-400', 'border-slate-800');
+      });
+
+      if (slot) {
+        document.getElementById('slotModalTitle').textContent = 'Editar Horário';
+        document.getElementById('slotId').value = slot.id;
+        document.getElementById('slotTitle').value = slot.title;
+        document.getElementById('slotStart').value = slot.start;
+        document.getElementById('slotEnd').value = slot.end;
+        document.getElementById('slotRecurring').checked = slot.recurring;
+        document.getElementById('btnDeleteSlot').classList.remove('hidden');
+        pickColor(slot.color);
+        if (slot.recurring) slot.days.forEach(d => toggleWeekBtn(document.querySelector(`.wk-btn[data-d="${d}"]`)));
+      } else {
+        document.getElementById('slotModalTitle').textContent = 'Novo Horário';
+        document.getElementById('slotId').value = '';
+        document.getElementById('slotTitle').value = '';
+        document.getElementById('slotStart').value = start;
+        const [h, m] = start.split(':').map(Number);
+        document.getElementById('slotEnd').value = `${String(Math.min(23, h + 1)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        document.getElementById('slotRecurring').checked = false;
+        document.getElementById('btnDeleteSlot').classList.add('hidden');
+        pickColor('blue');
+      }
+      toggleDaysPicker();
+    }
+
+    function closeSlotModal() { document.getElementById('slotModal').classList.add('hidden'); }
+
+    function pickColor(c) {
+      currentColor = c;
+      document.querySelectorAll('#colorGroup button').forEach(b => {
+        b.classList.toggle('ring-2', b.dataset.c === c);
+        b.classList.toggle('ring-white', b.dataset.c === c);
+        b.classList.toggle('opacity-100', b.dataset.c === c);
+        b.classList.toggle('opacity-60', b.dataset.c !== c);
+      });
+    }
+
+    function toggleDaysPicker() {
+      document.getElementById('daysPickerBox').classList.toggle('hidden', !document.getElementById('slotRecurring').checked);
+    }
+
+    function toggleWeekBtn(btn) {
+      if (!btn) return;
+      const on = btn.classList.contains('bg-blue-600');
+      btn.classList.toggle('bg-blue-600', !on);
+      btn.classList.toggle('text-white', !on);
+      btn.classList.toggle('border-blue-500', !on);
+      btn.classList.toggle('bg-[#0b0f19]', on);
+      btn.classList.toggle('text-slate-400', on);
+      btn.classList.toggle('border-slate-800', on);
+    }
+
+    function selectMonFri() {
+      document.querySelectorAll('.wk-btn').forEach(b => {
+        const d = Number(b.dataset.d);
+        const on = d >= 1 && d <= 5;
+        b.classList.toggle('bg-blue-600', on);
+        b.classList.toggle('text-white', on);
+        b.classList.toggle('border-blue-500', on);
+        b.classList.toggle('bg-[#0b0f19]', !on);
+        b.classList.toggle('text-slate-400', !on);
+        b.classList.toggle('border-slate-800', !on);
+      });
+    }
+
+    function saveSlot(e) {
+      e.preventDefault();
+      const id = document.getElementById('slotId').value;
+      const title = document.getElementById('slotTitle').value.trim();
+      const start = document.getElementById('slotStart').value;
+      const end = document.getElementById('slotEnd').value;
+      const recurring = document.getElementById('slotRecurring').checked;
+      const days = [...document.querySelectorAll('.wk-btn.bg-blue-600')].map(b => Number(b.dataset.d));
+
+      if (recurring && days.length === 0) {
+        alert('Selecione pelo menos um dia da semana.');
+        return;
+      }
+
+      if (id) {
+        const idx = slots.findIndex(x => x.id === id);
+        if (idx > -1) slots[idx] = { ...slots[idx], title, start, end, color: currentColor, recurring, days: recurring ? days : [], date: recurring ? null : (slots[idx].date || toISO(clickedDate)) };
+      } else {
+        slots.push({ id: Date.now().toString(), title, start, end, color: currentColor, recurring, days, date: recurring ? null : toISO(clickedDate), doneDates: [] });
+      }
+
+      localStorage.setItem('chronos_slots_v2', JSON.stringify(slots));
+      closeSlotModal();
+      renderTimeline();
+      renderCalendar();
+    }
+
+    function deleteSlot() {
+      const id = document.getElementById('slotId').value;
+      slots = slots.filter(x => x.id !== id);
+      localStorage.setItem('chronos_slots_v2', JSON.stringify(slots));
+      closeSlotModal();
+      renderTimeline();
+      renderCalendar();
+    }
+
+    function toggleSlotDone(e, id) {
+      e.stopPropagation();
+      const iso = toISO(clickedDate);
+      const s = slots.find(x => x.id === id);
+      if (!s) return;
+      s.doneDates = s.doneDates.includes(iso) ? s.doneDates.filter(d => d !== iso) : [...s.doneDates, iso];
+      localStorage.setItem('chronos_slots_v2', JSON.stringify(slots));
+      renderTimeline();
+    }
+
+    // 5. SONO
+    function openSleepModal() {
+      document.getElementById('wakeTimeInput').value = sleepCfg.wake;
+      document.getElementById('sleepTimeInput').value = sleepCfg.sleep;
+      document.getElementById('sleepModal').classList.remove('hidden');
+    }
+    function closeSleepModal() { document.getElementById('sleepModal').classList.add('hidden'); }
+    function saveSleep() {
+      sleepCfg.wake = document.getElementById('wakeTimeInput').value || '07:00';
+      sleepCfg.sleep = document.getElementById('sleepTimeInput').value || '23:00';
+      localStorage.setItem('chronos_sleep_v2', JSON.stringify(sleepCfg));
+      closeSleepModal();
+      renderCalendar();
+      if (!document.getElementById('dayModal').classList.contains('hidden')) renderTimeline();
+    }
+
+    // ==========================================
+    // 6. NOTIFICAÇÕES (12:00 NO HORÁRIO COMERCIAL)
+    // ==========================================
+    function requestNotif() {
+      if (!('Notification' in window)) {
+        alert('Seu navegador não suporta notificações.');
+        return;
+      }
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') {
+          document.getElementById('notifBtn').classList.add('border-emerald-500/50', 'text-emerald-400');
+          document.getElementById('notifStatusText').textContent = 'Ativos';
+          new Notification('Chronos', { body: 'Notificações ativadas! Avisos importantes serão enviados por volta das 12:00.' });
+          checkAnticipatedNotifications();
+        }
+      });
+    }
+
+    function fireNotifOnce(key, title, body) {
+      if (Notification.permission !== 'granted') return;
+      if (sentNotifs[key]) return;
+      sentNotifs[key] = true;
+      localStorage.setItem('chronos_sent_notifs', JSON.stringify(sentNotifs));
+      new Notification(title, { body });
+    }
+
+    function getDaysUntilEvent(task, todayZero) {
+      if (!task.date) return null;
+      const [y, m, d] = task.date.split('-').map(Number);
+
+      if (task.yearly) {
+        let target = new Date(todayZero.getFullYear(), m - 1, d);
+        if (target < todayZero) {
+          target = new Date(todayZero.getFullYear() + 1, m - 1, d);
+        }
+        return Math.round((target - todayZero) / (1000 * 60 * 60 * 24));
+      } else {
+        if (task.done) return null;
+        const target = new Date(y, m - 1, d);
+        return Math.round((target - todayZero) / (1000 * 60 * 60 * 24));
+      }
+    }
+
+    function checkAnticipatedNotifications() {
+      if (Notification.permission !== 'granted') return;
+
+      const now = new Date();
+      const hour = now.getHours();
+      const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const todayISO = toISO(todayZero);
+      const isCommercialNoonWindow = hour >= 12 && hour <= 18;
+
+      mainTasks.forEach(task => {
+        const daysLeft = getDaysUntilEvent(task, todayZero);
+        if (daysLeft === null) return;
+
+        if (task.importance === 'very_important' && daysLeft === 2 && isCommercialNoonWindow) {
+          fireNotifOnce(
+            `very-2d-${task.id}-${todayISO}`,
+            `🔥 Lembrete (Faltam 2 dias): ${task.title}`,
+            `Prepare-se! Esse evento muito importante acontece depois de amanhã.`
+          );
+        }
+
+        if ((task.importance === 'important' || task.importance === 'very_important') && daysLeft === 1 && isCommercialNoonWindow) {
+          fireNotifOnce(
+            `imp-1d-${task.id}-${todayISO}`,
+            `⭐ Lembrete (É amanhã!): ${task.title}`,
+            `Não se esqueça: ${task.title} é amanhã!`
+          );
+        }
+
+        if ((task.importance === 'important' || task.importance === 'very_important') && daysLeft === 0 && isCommercialNoonWindow) {
+          fireNotifOnce(
+            `today-${task.id}-${todayISO}`,
+            `🎉 É hoje: ${task.title}`,
+            `Hoje é o dia de: ${task.title}!`
+          );
+        }
+      });
+
+      const dow = now.getDay();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      slots.forEach(s => {
+        const isToday = s.recurring ? s.days.includes(dow) : s.date === todayISO;
+        if (isToday && s.start === hhmm) {
+          fireNotifOnce(`slot-${s.id}-${todayISO}-${hhmm}`, `⏰ ${s.title}`, `${s.start} às ${s.end}`);
+        }
+      });
+    }
+
+    setInterval(checkAnticipatedNotifications, 30000);
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      document.getElementById('notifBtn').classList.add('border-emerald-500/50', 'text-emerald-400');
+      document.getElementById('notifStatusText').textContent = 'Ativos';
+    }
+
+    renderCalendar();
+    checkAnticipatedNotifications();
+  </script>
+</body>
+</html>
